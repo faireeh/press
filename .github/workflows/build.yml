@@ -31,7 +31,9 @@ jobs:
           def rel(depth,path): return '../'*depth+path
           def maphref(h,depth):
               if not h: return '#'
-              h=h.strip(); h=urllib.parse.parse_qs(urllib.parse.urlparse(h).query).get('q',[h])[0] if 'google.com/url' in h else h
+              h=h.strip()
+              if 'google.com/url' in h:
+                  h=urllib.parse.parse_qs(urllib.parse.urlparse(h).query).get('q',[h])[0]
               for pre in ('https://press.faireeh.org','http://press.faireeh.org'):
                   if h.startswith(pre):
                       p=h[len(pre):].strip('/')
@@ -60,20 +62,21 @@ jobs:
                   txt=' '.join(el.get_text(' ',strip=True).split())
                   if len(txt)<2 or txt in seen: continue
                   if txt in ('Home','JRASE','AJYS','POFR','FAIREEH Press',title): continue
-                  if any(s in txt for s in ('Google Sites','Report abuse','Search this site','Embedded Files','Page details','Page updated')) or re.match(r'^[A-Z][a-z]{2} \d',txt) or txt.startswith('Report abuse'): continue
+                  if any(s in txt for s in ('Google Sites','Report abuse','Search this site','Embedded Files','Page details','Page updated')): continue
                   seen.add(txt)
                   tag=el.name if el.name in ('h2','h3','h4','li') else 'p'
                   if el.name=='h1': tag='h2'
                   blocks.append(f'<{tag}>'+inner(el,depth)+f'</{tag}>')
               if poster:
                   blocks.insert(1,f'<img class="poster" src="{rel(depth,poster)}" alt="">')
-              body=chr(10).join(blocks).replace('<p>Submit a Paper</p>','<p><a class="btn" href="https://cmt3.research.microsoft.com/FWAAR2026">Submit a Paper</a></p>')'\n'.join(blocks)
+              body=chr(10).join(blocks)
+              body=body.replace('Submit a Paper','<a href="https://cmt3.research.microsoft.com/FWAAR2026">Submit a Paper</a>')
               doc=f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FAIREEH Press - {title}</title><link rel="stylesheet" href="{rel(depth,'style.css')}"></head><body>
           <header class="site"><a class="brand" href="{rel(depth,'')}">FAIREEH Press</a><nav><a href="{rel(depth,'')}">Home</a><a href="{rel(depth,'jrase/')}">JRASE</a><a href="{rel(depth,'ajys/')}">AJYS</a><a href="{rel(depth,'pofr/')}">POFR</a></nav></header>
           <section class="hero" style="background-image:url('{rel(depth,hero)}')"><h1>{title}</h1></section>
           <main>{body}</main><footer>© FAIREEH Press</footer></body></html>"""
               out=os.path.join(path,'index.html') if path else 'index.html'
-              os.makedirs(os.path.dirname(out) or 
+              os.makedirs(os.path.dirname(out) or '.',exist_ok=True)
               open(out,'w').write(doc)
               print(path,len(blocks))
           PY
