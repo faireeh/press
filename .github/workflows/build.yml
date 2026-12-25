@@ -31,7 +31,7 @@ jobs:
           def rel(depth,path): return '../'*depth+path
           def maphref(h,depth):
               if not h: return '#'
-              h=h.strip()
+              h=h.strip(); h=urllib.parse.parse_qs(urllib.parse.urlparse(h).query).get('q',[h])[0] if 'google.com/url' in h else h
               for pre in ('https://press.faireeh.org','http://press.faireeh.org'):
                   if h.startswith(pre):
                       p=h[len(pre):].strip('/')
@@ -52,7 +52,7 @@ jobs:
               url='https://press.faireeh.org/'+(path+'/' if path else '')
               req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
               soup=BeautifulSoup(urllib.request.urlopen(req,timeout=60).read(),'html.parser')
-              for t in soup(['script','style','noscript','header','nav','footer','svg','button','form']): t.decompose()
+              for t in soup(['script','style','noscript','header','nav','footer','svg','form']): t.decompose()
               depth=path.count('/')+1 if path else 0
               blocks=[]; seen=set()
               for el in soup.find_all(['h1','h2','h3','h4','p','li','td','div']):
