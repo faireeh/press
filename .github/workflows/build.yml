@@ -47,7 +47,7 @@ jobs:
                   elif n.name=='a': out+='<a href="'+html.escape(maphref(n.get('href',''),depth),quote=True)+'">'+inner(n,depth)+'</a>'
                   elif n.name in ('strong','b','em','i','u'): out+=f'<{n.name}>'+inner(n,depth)+f'</{n.name}>'
                   else: out+=inner(n,depth)
-              return out.strip()
+              return re.sub(r'([.!?])([A-Z])',r'\1 \2',out.strip())
           for path,title,hero,poster in pages:
               url='https://press.faireeh.org/'+(path+'/' if path else '')
               req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
@@ -60,7 +60,7 @@ jobs:
                   txt=' '.join(el.get_text(' ',strip=True).split())
                   if len(txt)<2 or txt in seen: continue
                   if txt in ('Home','JRASE','AJYS','POFR','FAIREEH Press',title): continue
-                  if 'Google Sites' in txt or txt.startswith('Report abuse'): continue
+                  if any(s in txt for s in ('Google Sites','Report abuse','Search this site','Embedded Files','Page details','Page updated')) or re.match(r'^[A-Z][a-z]{2} \d',txt) or txt.startswith('Report abuse'): continue
                   seen.add(txt)
                   tag=el.name if el.name in ('h2','h3','h4','li') else 'p'
                   if el.name=='h1': tag='h2'
