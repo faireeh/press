@@ -14,7 +14,7 @@ jobs:
       - name: Generate pages
         run: |
           python3 - <<'PY'
-          import urllib.request, os, re, html
+          import urllib.request, urllib.parse, os, re, html
           from bs4 import BeautifulSoup
           pages=[
            ('','FAIREEH Press','assets/jrase-2-15ad7d5179.jpg',None),
