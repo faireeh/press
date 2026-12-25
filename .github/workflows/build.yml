@@ -1,0 +1,86 @@
+name: Build site from original
+on:
+  push:
+    paths: ['.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q beautifulsoup4
+      - name: Generate pages
+        run: |
+          python3 - <<'PY'
+          import urllib.request, os, re, html
+          from bs4 import BeautifulSoup
+          pages=[
+           ('','FAIREEH Press','assets/jrase-2-15ad7d5179.jpg',None),
+           ('jrase','JRASE','assets/jrase-2-15ad7d5179.jpg','assets/jrase-3-c4ab271165.jpg'),
+           ('jrase/apc','APC','assets/jrase-2-15ad7d5179.jpg',None),
+           ('jrase/apc/apc-waiver-request-email-template','APC Waiver Request Email Template','assets/jrase-2-15ad7d5179.jpg',None),
+           ('ajys','AJYS','assets/jrase-2-15ad7d5179.jpg','assets/ajys-3-1b2e25e25d.jpg'),
+           ('ajys/currentissue','currentIssue','assets/jrase-2-15ad7d5179.jpg',None),
+           ('pofr','POFR','assets/jrase-2-15ad7d5179.jpg','assets/pofr-3-eb7e602776.jpg'),
+           ('pofr/events','EVENTS','assets/jrase-2-15ad7d5179.jpg',None),
+           ('pofr/events/fwaar2026','FWAAR2026','assets/fwaar2026-2-daf1f1c39e.jpg','assets/fwaar2026-0-eab6762357.jpg'),
+           ('pofr/events/fwaar2026/papertemplate','PaperTemplate','assets/fwaar2026-2-daf1f1c39e.jpg',None),
+          ]
+          def rel(depth,path): return '../'*depth+path
+          def maphref(h,depth):
+              if not h: return '#'
+              h=h.strip()
+              for pre in ('https://press.faireeh.org','http://press.faireeh.org'):
+                  if h.startswith(pre):
+                      p=h[len(pre):].strip('/')
+                      return rel(depth,p+'/' if p else '')
+              if h.startswith('/'):
+                  p=h.strip('/'); return rel(depth,p+'/' if p else '')
+              return h
+          def inner(el,depth):
+              out=''
+              for n in el.children:
+                  if isinstance(n,str): out+=html.escape(n)
+                  elif n.name=='br': out+='<br>'
+                  elif n.name=='a': out+='<a href="'+html.escape(maphref(n.get('href',''),depth),quote=True)+'">'+inner(n,depth)+'</a>'
+                  elif n.name in ('strong','b','em','i','u'): out+=f'<{n.name}>'+inner(n,depth)+f'</{n.name}>'
+                  else: out+=inner(n,depth)
+              return out.strip()
+          for path,title,hero,poster in pages:
+              url='https://press.faireeh.org/'+(path+'/' if path else '')
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
+              soup=BeautifulSoup(urllib.request.urlopen(req,timeout=60).read(),'html.parser')
+              for t in soup(['script','style','noscript','header','nav','footer','svg','button','form']): t.decompose()
+              depth=path.count('/')+1 if path else 0
+              blocks=[]; seen=set()
+              for el in soup.find_all(['h1','h2','h3','h4','p','li','td','div']):
+                  if el.find(['h1','h2','h3','h4','p','li','div','table','ul','ol']): continue
+                  txt=' '.join(el.get_text(' ',strip=True).split())
+                  if len(txt)<2 or txt in seen: continue
+                  if txt in ('Home','JRASE','AJYS','POFR','FAIREEH Press',title): continue
+                  if 'Google Sites' in txt or txt.startswith('Report abuse'): continue
+                  seen.add(txt)
+                  tag=el.name if el.name in ('h2','h3','h4','li') else 'p'
+                  if el.name=='h1': tag='h2'
+                  blocks.append(f'<{tag}>'+inner(el,depth)+f'</{tag}>')
+              if poster:
+                  blocks.insert(1,f'<img class="poster" src="{rel(depth,poster)}" alt="">')
+              body='\n'.join(blocks)
+              doc=f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FAIREEH Press - {title}</title><link rel="stylesheet" href="{rel(depth,'style.css')}"></head><body>
+          <header class="site"><a class="brand" href="{rel(depth,'')}">FAIREEH Press</a><nav><a href="{rel(depth,'')}">Home</a><a href="{rel(depth,'jrase/')}">JRASE</a><a href="{rel(depth,'ajys/')}">AJYS</a><a href="{rel(depth,'pofr/')}">POFR</a></nav></header>
+          <section class="hero" style="background-image:url('{rel(depth,hero)}')"><h1>{title}</h1></section>
+          <main>{body}</main><footer>© FAIREEH Press</footer></body></html>"""
+              out=os.path.join(path,'index.html') if path else 'index.html'
+              os.makedirs(os.path.dirname(out) or '.',exist_ok=True)
+              open(out,'w').write(doc)
+              print(path,len(blocks))
+          PY
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Generate pages from press.faireeh.org'
+          git push
