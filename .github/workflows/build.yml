@@ -73,7 +73,7 @@ jobs:
           <section class="hero" style="background-image:url('{rel(depth,hero)}')"><h1>{title}</h1></section>
           <main>{body}</main><footer>© FAIREEH Press</footer></body></html>"""
               out=os.path.join(path,'index.html') if path else 'index.html'
-              os.makedirs(os.path.dirname(out) or '.',exist_ok=True)
+              os.makedirs(os.path.dirname(out) or 
               open(out,'w').write(doc)
               print(path,len(blocks))
           PY
